@@ -522,6 +522,17 @@ async function createCloudShare() {
 }
 
 async function loadSharedTextFromUrl() {
+  if (window.location.hash.startsWith("#text=")) {
+    const encodedText = window.location.hash.slice("#text=".length);
+    let text = encodedText;
+    try {
+      text = decodeURIComponent(encodedText);
+    } catch {
+      // Keep malformed percent sequences as literal text instead of rejecting the whole link.
+    }
+    return { text, settings: {} };
+  }
+
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const cloudId = new URLSearchParams(window.location.search).get("share");
 

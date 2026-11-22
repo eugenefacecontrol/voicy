@@ -89,6 +89,12 @@ const base = process.env.VOICY_TEST_URL || 'http://localhost:8765/';
   const plain = await sender.locator('#shareUrl').inputValue();
   const plainRecipient = await open(plain, { rate: '2.3', font: 'modern', roleMode: 'false', voice: 'system:v2' });
   assert.deepEqual(await plainRecipient.evaluate(() => [state.rate, elements.fontSelect.value, state.roleMode, state.selectedVoice.id, state.resumeWord]), [2.3, 'modern', false, 'v2', 0]);
+  // ChatGPT and other tools can create a readable link without reproducing gzip/Base64URL.
+  const directText = 'Прямой текст: A&B + C=100%\n\nВторой раздел.';
+  const direct = `${base}#text=${encodeURIComponent(directText)}`;
+  const directRecipient = await open(direct, { rate: '2.3', font: 'modern' });
+  assert.equal(await directRecipient.locator('#textInput').inputValue(), directText);
+  assert.deepEqual(await directRecipient.evaluate(() => [state.rate, elements.fontSelect.value]), [2.3, 'modern']);
   // Legacy inline and encrypted cloud links must remain plain text (including JSON-looking text).
   const legacyText = '{"text":"legacy"}\nСтарый текст.';
   const legacy = await sender.evaluate(async text => `${location.origin}/#v=1&text=${bytesToBase64Url(await compressText(text))}`, legacyText);
