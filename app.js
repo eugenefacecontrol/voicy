@@ -342,7 +342,9 @@ function buildSharePayload() {
     if (state.roleMode) settings.roleVoices = Object.fromEntries(roles.map((role) => [role, shareVoice(voiceForItem({ role }))]));
   }
   if (included("#sharePosition")) settings.startWord = Number(document.querySelector("#shareStart").value) || 0;
-  return JSON.stringify({ version: 2, text: elements.textInput.value, settings });
+  const activeEntry = library.entries.find(entry => entry.id === library.activeId);
+  const name = activeEntry ? libraryEntryTitle(activeEntry).slice(0, 120) : "";
+  return JSON.stringify({ version: 2, name, text: elements.textInput.value, settings });
 }
 
 function decodeSharePayload(value, version) {
@@ -351,7 +353,7 @@ function decodeSharePayload(value, version) {
   if (payload?.version !== 2 || typeof payload.text !== "string" || !payload.settings || typeof payload.settings !== "object") {
     throw new Error(t("Некорректный формат общей ссылки"));
   }
-  return payload;
+  return { ...payload, name: typeof payload.name === "string" ? payload.name.trim().slice(0, 120) : "" };
 }
 
 function applySharedSettings(settings, text) {
@@ -530,11 +532,19 @@ async function loadSharedTextFromUrl() {
     } catch {
       // Keep malformed percent sequences as literal text instead of rejecting the whole link.
     }
-    return { text, settings: {} };
+    return { text, name: "", settings: {} };
   }
 
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const cloudId = new URLSearchParams(window.location.search).get("share");
+
+  if (!hash.has("v") && hash.has("text")) {
+    return {
+      text: hash.get("text") || "",
+      name: (hash.get("name") || "").trim().slice(0, 120),
+      settings: {},
+    };
+  }
 
   if (cloudId) {
     if (!shareApiUrl) throw new Error(t("Cloudflare API ещё не подключён"));
@@ -2192,11 +2202,15 @@ async function initialize() {
   if (sharedText !== null) {
     const existing = library.entries.find((entry) => entry.text === sharedText.text);
     if (existing) {
+      if (sharedText.name) {
+        existing.title = sharedText.name;
+        existing.updatedAt = Date.now();
+      }
       activateLibraryEntry(existing);
       sharedText = null; // Reopening a link must not rewind a saved recording.
     } else {
       saveLibraryEntry();
-      activateLibraryEntry(makeLibraryEntry(sharedText.text));
+      activateLibraryEntry(makeLibraryEntry(sharedText.text, sharedText.name));
       applySharedSettings(sharedText.settings, sharedText.text);
     }
   }

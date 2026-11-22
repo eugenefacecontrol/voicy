@@ -95,6 +95,10 @@ const base = process.env.VOICY_TEST_URL || 'http://localhost:8765/';
   const directRecipient = await open(direct, { rate: '2.3', font: 'modern' });
   assert.equal(await directRecipient.locator('#textInput').inputValue(), directText);
   assert.deepEqual(await directRecipient.evaluate(() => [state.rate, elements.fontSelect.value]), [2.3, 'modern']);
+  const named = `${base}#name=${encodeURIComponent('Курс Claude — 1 из 2')}&text=${encodeURIComponent(directText)}`;
+  const namedRecipient = await open(named);
+  assert.equal(await namedRecipient.locator('#textInput').inputValue(), directText);
+  assert.equal(await namedRecipient.locator('#activeTextTitle').innerText(), 'Курс Claude — 1 из 2');
   // Legacy inline and encrypted cloud links must remain plain text (including JSON-looking text).
   const legacyText = '{"text":"legacy"}\nСтарый текст.';
   const legacy = await sender.evaluate(async text => `${location.origin}/#v=1&text=${bytesToBase64Url(await compressText(text))}`, legacyText);

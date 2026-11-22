@@ -21,6 +21,7 @@ const base = process.env.VOICY_TEST_URL || 'http://localhost:8765/';
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
   });
   let page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', dialog => dialog.accept());
   async function ready() { await page.waitForFunction(() => libraryReady && state.voices.length === 2); }
   await page.goto(base); await ready();
   assert.equal(await page.evaluate(() => library.entries.length), 1);
@@ -71,11 +72,15 @@ const base = process.env.VOICY_TEST_URL || 'http://localhost:8765/';
   await page.evaluate(() => { state.speaking = true; state.currentWord = 43; dispatchEvent(new Event('pagehide')); });
   await page.close();
   page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', dialog => dialog.accept());
   await page.goto(base); await ready();
   assert.equal(await page.evaluate(() => state.resumeWord), 43);
   assert.equal(await page.evaluate(() => library.entries.length), 3);
   await page.locator('#libraryButton').click();
   assert.equal(await page.locator('.library-entry').count(), 3);
+  await page.locator('#libraryPromptToggle').click();
+  assert.match(await page.locator('#libraryPrompt').inputValue(), /#name=NAME&text=TEXT/);
+  assert.match(await page.locator('#libraryPrompt').inputValue(), /8,000/);
   assert(await page.locator('#libraryDialog').evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.keyboard.press('Escape');
   // Another tab can add a text without losing either tab's text or progress.
@@ -94,6 +99,12 @@ const base = process.env.VOICY_TEST_URL || 'http://localhost:8765/';
   await page.reload(); await ready();
   assert.equal(await page.evaluate(() => state.resumeWord), 43);
   assert.equal(await page.evaluate(() => library.entries.length), 4);
+  await page.locator('#libraryButton').click();
+  await page.locator('.library-entry:not(.selected) .library-delete').first().click();
+  assert.equal(await page.locator('.library-entry').count(), 3);
+  await page.keyboard.press('Escape');
+  await page.reload(); await ready();
+  assert.equal(await page.evaluate(() => library.entries.length), 3);
   // Storage failures must be visible without interrupting playback.
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; saveLibraryEntry(); });
   assert(await page.locator('#libraryStorageStatus').isVisible());

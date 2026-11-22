@@ -16,7 +16,7 @@
     <link rel="icon" type="image/png" sizes="48x48" href="assets/brand/favicon-48.png" />
     <link rel="icon" type="image/png" sizes="256x256" href="assets/brand/favicon-256.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/voicy-icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=27" />
+    <link rel="stylesheet" href="styles.css?v=28" />
   </head>
   <body>
     <main class="shell">
@@ -106,7 +106,18 @@
           <button class="sections-close" id="libraryClose" type="button" aria-label="Закрыть">×</button>
         </div>
         <p>Тексты и позиции сохраняются в этом браузере. Выбери текст, чтобы продолжить.</p>
-        <button class="mode-button" id="libraryNew" type="button">＋ Новый текст</button>
+        <div class="library-actions">
+          <button class="mode-button" id="libraryNew" type="button">＋ Новый текст</button>
+          <button class="mode-button" id="libraryPromptToggle" type="button" aria-expanded="false" aria-controls="libraryPromptPanel">⧉ Промпт для ссылок</button>
+        </div>
+        <section class="library-prompt" id="libraryPromptPanel" hidden>
+          <strong>Ссылки из ChatGPT</strong>
+          <p>Промпт создаёт именованные ссылки и делит большие тексты на несколько частей.</p>
+          <label class="sr-only" for="libraryPrompt">Промпт для создания ссылок Voicy</label>
+          <textarea id="libraryPrompt" rows="14" readonly></textarea>
+          <button class="mode-button" id="libraryPromptCopy" type="button">⧉ Копировать промпт</button>
+          <p id="libraryPromptStatus" aria-live="polite"></p>
+        </section>
         <div id="libraryList" class="library-list"></div>
       </dialog>
 
@@ -415,8 +426,8 @@
       <span>Работает на Web Speech API</span>
     </footer>
 
-    <script src="i18n.js?v=27"></script>
-    <script src="library.js?v=26"></script>
-    <script src="app.js?v=28"></script>
+    <script src="i18n.js?v=28"></script>
+    <script src="library.js?v=27"></script>
+    <script src="app.js?v=29"></script>
   </body>
 </html>
