@@ -25,6 +25,7 @@ const uiEnglish = {
   "Неизвестный формат зашифрованной ссылки": "Unknown encrypted link format",
   "Некорректный формат общей ссылки": "Invalid shared link format",
   "Сначала вставь текст": "Paste some text first",
+  "Нет текста для озвучивания": "No text to read aloud",
   "Текущая позиция · ": "Current position · ",
   "Раздел ": "Section ",
   "Короткая ссылка станет доступна после подключения Cloudflare Worker.": "Short links will be available once Cloudflare Worker is connected.",

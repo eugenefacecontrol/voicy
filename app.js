@@ -227,12 +227,7 @@ function cloudProviderLabel(voice = state.selectedVoice) {
 }
 
 function getSections(text) {
-  if (state.roleMode) return parseRoles(text).map((turn) => turn.text.replace(/\s+/g, " "));
-  return text
-    .trim()
-    .split(/\n\s*\n+/)
-    .map((section) => section.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+  return getDisplaySections(text).map((section) => section.replace(/\s+/g, " "));
 }
 
 function getDisplaySections(text) {
@@ -241,7 +236,11 @@ function getDisplaySections(text) {
     .trim()
     .split(/\n\s*\n+/)
     .map((section) => section.trim())
-    .filter(Boolean);
+    .filter((section) => hasSpeakableText(normalizeForSpeech(section)));
+}
+
+function hasSpeakableText(text) {
+  return /[\p{L}\p{N}]/u.test(text);
 }
 
 function normalizeForSpeech(text) {
@@ -617,7 +616,7 @@ function createQueue(text) {
       splitMixedLanguageParts(sentence.trim()).flatMap((part) => (
         splitLongPart(part.text, 220).map((chunk) => ({ text: chunk, language: part.language }))
       ))
-    )).filter((part) => part.text);
+    )).filter((part) => hasSpeakableText(part.text));
     const items = parts.map((part) => {
       const wordCount = part.text.match(/\S+/g)?.length || 0;
       const item = {
@@ -659,7 +658,7 @@ function createCloudQueue(text) {
       splitMixedLanguageParts(sentence.trim()).flatMap((part) => (
         splitLongPart(part.text, 1_800).map((textPart) => ({ text: textPart, language: part.language }))
       ))
-    )).filter((part) => part.text);
+    )).filter((part) => hasSpeakableText(part.text));
 
     parts.forEach((part) => {
       if (chunk && (chunkLanguage !== part.language || `${chunk} ${part.text}`.length > 1_800)) {
@@ -2052,6 +2051,11 @@ function startCloudSpeech(startWord = 0) {
 }
 
 function startSpeech(startWord = 0) {
+  const text = elements.textInput.value;
+  if (text.trim() && !getSections(text).length) {
+    updatePlayer("idle", t("Нет текста для озвучивания"));
+    return;
+  }
   if (state.roleMode && !rolesReady()) {
     updatePlayer("idle", t("Выбери доступный голос для каждой роли"));
     if (!state.childLocked) {
@@ -2454,7 +2458,7 @@ function parseRoles(text) {
   let lines = [];
   const flush = () => {
     const text = lines.join("\n").trim();
-    if (normalizeForSpeech(text)) turns.push({ role, text });
+    if (hasSpeakableText(normalizeForSpeech(text))) turns.push({ role, text });
     lines = [];
   };
   for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
