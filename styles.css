@@ -147,6 +147,24 @@ h2 {
   font-size: 0.82rem;
 }
 
+.workspace-copy:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.workspace-copy .mode-button {
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
 .text-actions {
   display: flex;
   align-items: center;

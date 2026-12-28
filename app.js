@@ -845,6 +845,21 @@ function textWithSectionComments(entry) {
   return notes.length ? [source, t("Комментарии к разделам"), ...notes].join("\n\n") : source;
 }
 
+function updateWorkspaceCopy() {
+  document.querySelector("#workspaceCopy").hidden = state.childLocked || !elements.textInput.value.trim();
+  document.querySelector("#workspaceCopyStatus").textContent = "";
+}
+
+async function copyTextWithComments(status, entry = activeLibraryEntry()) {
+  if (state.childLocked || !entry || entry !== activeLibraryEntry() || !elements.textInput.value.trim()) return;
+  try {
+    await writePreviewClipboard(textWithSectionComments(entry));
+    if (entry === activeLibraryEntry()) status.textContent = t("✓ Скопировано");
+  } catch {
+    if (entry === activeLibraryEntry()) status.textContent = t("Не удалось скопировать текст с комментариями");
+  }
+}
+
 function toggleSectionComment(section, button) {
   const wasOpen = button.getAttribute("aria-expanded") === "true";
   closeSectionComment();
@@ -880,15 +895,7 @@ function toggleSectionComment(section, button) {
     button.textContent = commentButtonLabel(input.value);
     status.textContent = "";
   });
-  copyAll.addEventListener("click", async () => {
-    if (state.childLocked || entry !== activeLibraryEntry()) return;
-    try {
-      await writePreviewClipboard(textWithSectionComments(entry));
-      status.textContent = t("✓ Скопировано");
-    } catch {
-      status.textContent = t("Не удалось скопировать текст с комментариями");
-    }
-  });
+  copyAll.addEventListener("click", () => copyTextWithComments(status, entry));
   input.focus({ preventScroll: true });
 }
 
@@ -1284,6 +1291,7 @@ function openChildLockDialog() {
 
 function applyChildLock(locked) {
   state.childLocked = Boolean(locked);
+  updateWorkspaceCopy();
   document.body.classList.toggle("child-locked", state.childLocked);
   elements.childLockButton.classList.toggle("locked", state.childLocked);
   elements.childLockButton.setAttribute("aria-pressed", String(state.childLocked));
@@ -1597,6 +1605,7 @@ async function loadGeminiStatus() {
 
 function updateTextMeta() {
   const text = elements.textInput.value;
+  updateWorkspaceCopy();
   renderRoleChoices();
   const plan = createQueue(text);
   const sections = plan.sections.length;
@@ -2430,6 +2439,9 @@ elements.voiceSearchClear.addEventListener("click", () => {
 });
 elements.viewModeButton.addEventListener("click", () => {
   setReadMode(!state.readMode, state.readMode);
+});
+document.querySelector("#copyTextWithComments").addEventListener("click", () => {
+  copyTextWithComments(document.querySelector("#workspaceCopyStatus"));
 });
 
 elements.textPreview.addEventListener("click", async (event) => {
