@@ -748,6 +748,8 @@ function closeSections() {
 function renderTextPreview(text, plan = createQueue(text)) {
   const sections = getDisplaySections(text);
   const turns = state.roleMode ? parseRoles(text) : [];
+  const commentKeys = sectionCommentKeys(sections, turns);
+  const comments = activeLibraryEntry()?.sectionComments;
   elements.textPreview.innerHTML = "";
 
   if (!sections.length) {
@@ -759,17 +761,19 @@ function renderTextPreview(text, plan = createQueue(text)) {
   }
 
   sections.forEach((section, index) => {
-    const paragraph = document.createElement("p");
+    const paragraph = document.createElement("div");
     const copy = document.createElement("span");
     const actions = document.createElement("span");
     const copyButton = document.createElement("button");
     const contextButton = document.createElement("button");
     const playButton = document.createElement("button");
+    const commentButton = document.createElement("button");
     const sectionData = plan.sections[index];
     paragraph.className = "preview-section";
     paragraph.dataset.sectionIndex = String(index);
     paragraph.dataset.sectionNumber = String(index + 1).padStart(2, "0");
     paragraph.dataset.startWord = String(sectionData?.startWord || 0);
+    paragraph.dataset.commentKey = commentKeys[index];
     paragraph.tabIndex = 0;
     copy.className = "preview-copy";
     copy.textContent = section;
@@ -790,16 +794,102 @@ function renderTextPreview(text, plan = createQueue(text)) {
     playButton.dataset.startWord = String(sectionData?.startWord || 0);
     playButton.setAttribute("aria-label", t`Озвучить раздел ${index + 1} с начала`);
     playButton.textContent = t("▶ Озвучить раздел");
+    commentButton.type = "button";
+    commentButton.className = "preview-action-button preview-comment-toggle";
+    commentButton.setAttribute("aria-expanded", "false");
+    commentButton.textContent = commentButtonLabel(comments?.[commentKeys[index]]);
     if (state.roleMode) {
       const roleLabel = document.createElement("strong");
       roleLabel.className = "preview-role";
       roleLabel.textContent = state.roleNames[turns[index]?.role] || turns[index]?.role;
       paragraph.append(roleLabel);
     }
-    actions.append(copyButton, contextButton, playButton);
+    actions.append(copyButton, contextButton, playButton, commentButton);
     paragraph.append(copy, actions);
     elements.textPreview.append(paragraph);
   });
+}
+
+function sectionCommentKeys(sections, turns) {
+  const seen = new Map();
+  return sections.map((section, index) => {
+    const key = fingerprint(JSON.stringify([turns[index]?.role || "", section]));
+    const occurrence = (seen.get(key) || 0) + 1;
+    seen.set(key, occurrence);
+    return `${key}:${occurrence}`;
+  });
+}
+
+function commentButtonLabel(value) {
+  return value?.trim() ? t("✎ Комментарий") : t("＋ Комментарий");
+}
+
+function closeSectionComment() {
+  const panel = elements.textPreview.querySelector(".preview-comment");
+  if (!panel) return;
+  panel.closest(".preview-section").querySelector(".preview-comment-toggle")
+    .setAttribute("aria-expanded", "false");
+  panel.remove();
+}
+
+function textWithSectionComments(entry) {
+  const source = elements.textInput.value;
+  const sections = getDisplaySections(source);
+  const turns = state.roleMode ? parseRoles(source) : [];
+  const notes = sectionCommentKeys(sections, turns).flatMap((key, index) => {
+    const comment = entry.sectionComments?.[key]?.trim();
+    if (!comment) return [];
+    const excerpt = sections[index].replace(/\s+/gu, " ").slice(0, 100);
+    return [`${t`Раздел ${index + 1}`} · «${excerpt}»\n${comment}`];
+  });
+  return notes.length ? [source, t("Комментарии к разделам"), ...notes].join("\n\n") : source;
+}
+
+function toggleSectionComment(section, button) {
+  const wasOpen = button.getAttribute("aria-expanded") === "true";
+  closeSectionComment();
+  const entry = activeLibraryEntry();
+  if (wasOpen || state.childLocked || !entry) return;
+
+  const key = section.dataset.commentKey;
+  const panel = document.createElement("div");
+  panel.className = "preview-comment";
+  const label = document.createElement("label");
+  label.htmlFor = "sectionCommentInput";
+  label.textContent = t("Комментарий к разделу");
+  const input = document.createElement("textarea");
+  input.id = label.htmlFor;
+  input.rows = 3;
+  input.value = entry.sectionComments?.[key] || "";
+  const copyAll = document.createElement("button");
+  copyAll.type = "button";
+  copyAll.className = "preview-action-button";
+  copyAll.textContent = t("Скопировать весь текст с комментариями");
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  panel.append(label, input, copyAll, status);
+  section.append(panel);
+  button.setAttribute("aria-expanded", "true");
+
+  input.addEventListener("input", () => {
+    if (state.childLocked || entry !== activeLibraryEntry()) return;
+    entry.sectionComments ??= {};
+    if (input.value.trim()) entry.sectionComments[key] = input.value;
+    else delete entry.sectionComments[key];
+    saveLibraryEntry();
+    button.textContent = commentButtonLabel(input.value);
+    status.textContent = "";
+  });
+  copyAll.addEventListener("click", async () => {
+    if (state.childLocked || entry !== activeLibraryEntry()) return;
+    try {
+      await writePreviewClipboard(textWithSectionComments(entry));
+      status.textContent = t("✓ Скопировано");
+    } catch {
+      status.textContent = t("Не удалось скопировать текст с комментариями");
+    }
+  });
+  input.focus({ preventScroll: true });
 }
 
 async function writePreviewClipboard(text) {
@@ -1202,6 +1292,7 @@ function applyChildLock(locked) {
 
   if (state.childLocked) {
     setReadMode(true);
+    closeSectionComment();
     closeVoicePicker();
     closeShareDialog();
     closeExportDialog();
@@ -2347,6 +2438,11 @@ elements.textPreview.addEventListener("click", async (event) => {
 
   elements.textPreview.querySelector(".preview-section.action-visible")?.classList.remove("action-visible");
   section.classList.add("action-visible");
+  const commentButton = event.target.closest(".preview-comment-toggle");
+  if (commentButton) {
+    toggleSectionComment(section, commentButton);
+    return;
+  }
   const copyButton = event.target.closest(".preview-copy-button");
   if (copyButton) {
     await copyPreviewSection(section, copyButton);
@@ -2361,7 +2457,7 @@ elements.textPreview.addEventListener("click", async (event) => {
 elements.textPreview.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
   const section = event.target.closest(".preview-section");
-  if (!section || event.target.closest("button")) return;
+  if (!section || event.target !== section) return;
   event.preventDefault();
   section.classList.add("action-visible");
   section.querySelector(".preview-play-button")?.focus();

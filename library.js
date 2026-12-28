@@ -68,8 +68,12 @@ function persistLibrarySnapshot() {
   }
 }
 
+function activeLibraryEntry() {
+  return library.entries.find(entry => entry.id === library.activeId);
+}
+
 function saveLibraryEntry() {
-  const entry = library.entries.find(entry => entry.id === library.activeId);
+  const entry = activeLibraryEntry();
   if (!entry) return;
   entry.text = libraryReady ? elements.textInput.value : storage.get('text');
   entry.settings = libraryReady ? {

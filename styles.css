@@ -270,6 +270,7 @@ textarea::placeholder {
 
 .preview-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   max-height: 0;
@@ -314,6 +315,35 @@ textarea::placeholder {
 .preview-action-button:focus-visible {
   color: white;
   background: var(--ink);
+}
+
+.child-locked .preview-comment-toggle,
+.child-locked .preview-comment {
+  display: none;
+}
+
+.preview-comment {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 0.85rem/1.5 system-ui, sans-serif;
+  white-space: normal;
+}
+
+.preview-comment textarea {
+  min-height: 0;
+  padding: 8px;
+  box-shadow: none;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+.preview-comment button {
+  white-space: normal;
+  text-align: left;
 }
 
 .preview-section:last-child {
