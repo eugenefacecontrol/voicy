@@ -832,17 +832,20 @@ function closeSectionComment() {
   panel.remove();
 }
 
-function textWithSectionComments(entry) {
+function textWithSectionComments(entry, commentsOnly = false) {
   const source = elements.textInput.value;
   const sections = getDisplaySections(source);
   const turns = state.roleMode ? parseRoles(source) : [];
   const notes = sectionCommentKeys(sections, turns).flatMap((key, index) => {
     const comment = entry.sectionComments?.[key]?.trim();
     if (!comment) return [];
-    const excerpt = sections[index].replace(/\s+/gu, " ").slice(0, 100);
+    const words = sections[index].replace(/\s+/gu, " ");
+    const excerpt = words.length > 100 ? `${words.slice(0, 100).trimEnd()}…` : words;
     return [`${t`Раздел ${index + 1}`} · «${excerpt}»\n${comment}`];
   });
-  return notes.length ? [source, t("Комментарии к разделам"), ...notes].join("\n\n") : source;
+  if (!notes.length) return commentsOnly ? "" : source;
+  const appendix = [t("Комментарии к разделам"), ...notes].join("\n\n");
+  return commentsOnly ? appendix : `${source}\n\n${appendix}`;
 }
 
 function updateWorkspaceCopy() {
@@ -850,10 +853,18 @@ function updateWorkspaceCopy() {
   document.querySelector("#workspaceCopyStatus").textContent = "";
 }
 
-async function copyTextWithComments(status, entry = activeLibraryEntry()) {
+async function copyTextWithComments(status, { entry = activeLibraryEntry(), section, commentsOnly = false } = {}) {
   if (state.childLocked || !entry || entry !== activeLibraryEntry() || !elements.textInput.value.trim()) return;
+  const comment = section && entry.sectionComments?.[section.dataset.commentKey]?.trim();
+  const text = section
+    ? (comment ? [section.querySelector(".preview-copy").textContent, `${t("Комментарий к разделу")}:\n${comment}`].join("\n\n") : "")
+    : textWithSectionComments(entry, commentsOnly);
+  if (!text) {
+    status.textContent = t("Пока нет комментариев");
+    return;
+  }
   try {
-    await writePreviewClipboard(textWithSectionComments(entry));
+    await writePreviewClipboard(text);
     if (entry === activeLibraryEntry()) status.textContent = t("✓ Скопировано");
   } catch {
     if (entry === activeLibraryEntry()) status.textContent = t("Не удалось скопировать текст с комментариями");
@@ -876,13 +887,13 @@ function toggleSectionComment(section, button) {
   input.id = label.htmlFor;
   input.rows = 3;
   input.value = entry.sectionComments?.[key] || "";
-  const copyAll = document.createElement("button");
-  copyAll.type = "button";
-  copyAll.className = "preview-action-button";
-  copyAll.textContent = t("Скопировать весь текст с комментариями");
+  const copySection = document.createElement("button");
+  copySection.type = "button";
+  copySection.className = "preview-action-button";
+  copySection.textContent = t("Скопировать раздел с комментарием");
   const status = document.createElement("span");
   status.setAttribute("role", "status");
-  panel.append(label, input, copyAll, status);
+  panel.append(label, input, copySection, status);
   section.append(panel);
   button.setAttribute("aria-expanded", "true");
 
@@ -895,7 +906,7 @@ function toggleSectionComment(section, button) {
     button.textContent = commentButtonLabel(input.value);
     status.textContent = "";
   });
-  copyAll.addEventListener("click", () => copyTextWithComments(status, entry));
+  copySection.addEventListener("click", () => copyTextWithComments(status, { entry, section }));
   input.focus({ preventScroll: true });
 }
 
@@ -2442,6 +2453,9 @@ elements.viewModeButton.addEventListener("click", () => {
 });
 document.querySelector("#copyTextWithComments").addEventListener("click", () => {
   copyTextWithComments(document.querySelector("#workspaceCopyStatus"));
+});
+document.querySelector("#copyCommentsOnly").addEventListener("click", () => {
+  copyTextWithComments(document.querySelector("#workspaceCopyStatus"), { commentsOnly: true });
 });
 
 elements.textPreview.addEventListener("click", async (event) => {
